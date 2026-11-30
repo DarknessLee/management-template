@@ -1,5 +1,11 @@
 <template>
-  <div class="page-container">
+  <div
+    class="page-container"
+    @dragenter.prevent="handleDragEnter"
+    @dragover.prevent="handleDragOver"
+    @dragleave.prevent="handleDragLeave"
+    @drop.prevent="handleDrop"
+  >
     <div class="page-header">
       <h2 class="page-title">{{ t('files.title') }}</h2>
       <div class="header-actions">
@@ -25,6 +31,13 @@
           </el-button>
         </el-upload>
       </div>
+    </div>
+
+    <div v-if="uploading" class="upload-progress">
+      <span class="upload-progress-text">
+        {{ t('files.uploadingProgress', { done: uploadDone, total: uploadTotal }) }}
+      </span>
+      <el-progress :percentage="uploadPercent" :stroke-width="8" />
     </div>
 
     <div class="stat-grid">
@@ -147,6 +160,14 @@
         :title="t('files.pdfPreview')"
       />
     </el-dialog>
+
+    <div v-if="dragActive" class="drop-mask">
+      <div class="drop-mask-inner">
+        <el-icon class="drop-icon"><component :is="icons.Upload" /></el-icon>
+        <p class="drop-title">{{ t('files.dropTitle') }}</p>
+        <p class="drop-hint">{{ t('files.dropHint') }}</p>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -161,6 +182,7 @@ import { useI18n } from 'vue-i18n'
 const icons = { Upload }
 
 const acceptTypes = '.png,.jpg,.jpeg,.gif,.webp,.bmp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.zip,.rar,.7z'
+const acceptExtensions = acceptTypes.split(',').map(item => item.trim().replace('.', '').toLowerCase())
 
 const { t } = useI18n()
 const userStore = useUserStore()
@@ -187,10 +209,18 @@ const typeFilter = ref('')
 const selectedIds = ref([])
 const loading = ref(false)
 const uploading = ref(false)
-const uploadPending = ref(0)
-let uploadSuccessCount = 0
-let uploadFailedCount = 0
+const uploadTotal = ref(0)
+const uploadSuccess = ref(0)
+const uploadFailed = ref(0)
+const dragActive = ref(false)
 let uploadFinishTimer = null
+let dragDepth = 0
+
+const uploadDone = computed(() => uploadSuccess.value + uploadFailed.value)
+const uploadPending = computed(() => uploadTotal.value - uploadDone.value)
+const uploadPercent = computed(() =>
+  uploadTotal.value ? Math.round((uploadDone.value / uploadTotal.value) * 100) : 0
+)
 const previewVisible = ref(false)
 const previewUrl = ref('')
 const previewName = ref('')
@@ -272,21 +302,24 @@ function handleCurrentChange(page) {
 }
 
 async function handleUpload({ file }) {
-  uploadPending.value += 1
+  await uploadSingleFile(file)
+}
+
+async function uploadSingleFile(file) {
+  uploadTotal.value += 1
   uploading.value = true
   try {
     if (file.size > 20 * 1024 * 1024) {
       ElMessage.warning(t('files.sizeLimitName', { name: file.name }))
-      uploadFailedCount += 1
+      uploadFailed.value += 1
       return
     }
     await uploadFileApi(file)
-    uploadSuccessCount += 1
+    uploadSuccess.value += 1
   } catch (error) {
     // 拦截器已提示
-    uploadFailedCount += 1
+    uploadFailed.value += 1
   } finally {
-    uploadPending.value -= 1
     if (uploadPending.value === 0) {
       // el-upload 会在同一轮同步调用中依次发起多个请求，延迟到本轮结束后再汇总
       clearTimeout(uploadFinishTimer)
@@ -300,10 +333,11 @@ function finishUploadBatch() {
     return
   }
   uploading.value = false
-  const success = uploadSuccessCount
-  const failed = uploadFailedCount
-  uploadSuccessCount = 0
-  uploadFailedCount = 0
+  const success = uploadSuccess.value
+  const failed = uploadFailed.value
+  uploadTotal.value = 0
+  uploadSuccess.value = 0
+  uploadFailed.value = 0
 
   if (success) {
     pagination.page = 1
@@ -315,6 +349,52 @@ function finishUploadBatch() {
   } else {
     ElMessage.success(t('files.uploadBatchResult', { success, failed: 0 }))
   }
+}
+
+function isFileDrag(event) {
+  return Array.from(event.dataTransfer?.types || []).includes('Files')
+}
+
+function handleDragEnter(event) {
+  if (!canEdit.value || !isFileDrag(event)) {
+    return
+  }
+  if (dragDepth === 0) {
+    dragActive.value = true
+  }
+  dragDepth += 1
+}
+
+function handleDragOver(event) {
+  if (!canEdit.value || !isFileDrag(event)) {
+    return
+  }
+  event.dataTransfer.dropEffect = 'copy'
+}
+
+function handleDragLeave() {
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) {
+    dragActive.value = false
+  }
+}
+
+async function handleDrop(event) {
+  dragDepth = 0
+  dragActive.value = false
+  if (!canEdit.value) {
+    return
+  }
+
+  const dropped = Array.from(event.dataTransfer?.files || [])
+  const accepted = dropped.filter(file => acceptExtensions.includes(extensionOf(file.name)))
+  if (dropped.length > accepted.length) {
+    ElMessage.warning(t('files.dropUnsupported', { count: dropped.length - accepted.length }))
+  }
+  if (!accepted.length) {
+    return
+  }
+  await Promise.all(accepted.map(file => uploadSingleFile(file)))
 }
 
 async function downloadFile(row) {
@@ -443,6 +523,63 @@ function formatSize(size) {
 </script>
 
 <style scoped>
+.page-container {
+  position: relative;
+}
+
+.upload-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.upload-progress-text {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--app-text-secondary);
+}
+
+.upload-progress :deep(.el-progress) {
+  flex: 1;
+}
+
+.drop-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--el-color-primary);
+  border-radius: 10px;
+  background: var(--app-bg-container);
+  opacity: 0.96;
+  pointer-events: none;
+}
+
+.drop-mask-inner {
+  text-align: center;
+}
+
+.drop-icon {
+  font-size: 40px;
+  color: var(--el-color-primary);
+}
+
+.drop-title {
+  margin: 12px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--app-text-primary);
+}
+
+.drop-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--app-text-secondary);
+}
+
 .search-bar {
   display: flex;
   gap: 12px;

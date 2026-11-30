@@ -588,6 +588,10 @@ export default {
     typeArchive: 'Archives',
     sizeLimitName: '"{name}" exceeds 20MB and was skipped',
     uploading: 'Uploading ({count})',
+    uploadingProgress: 'Uploading {done} / {total}',
+    dropTitle: 'Drop to upload files',
+    dropHint: 'Supports images, PDF, Office documents, text and archives. Each file must not exceed 20MB',
+    dropUnsupported: '{count} unsupported file(s) skipped',
     uploadBatchResult: 'Upload finished: {success} succeeded, {failed} failed',
     deleteConfirm: 'Delete file "{name}"?',
     batchDeleteConfirm: 'Delete the {count} selected files?'

@@ -588,6 +588,10 @@ export default {
     typeArchive: '压缩包',
     sizeLimitName: '「{name}」超过 20MB，已跳过上传',
     uploading: '上传中（{count}）',
+    uploadingProgress: '正在上传 {done} / {total}',
+    dropTitle: '松开鼠标即可上传文件',
+    dropHint: '支持图片、PDF、Office 文档、文本和压缩包，单个文件不超过 20MB',
+    dropUnsupported: '{count} 个文件类型不支持，已跳过',
     uploadBatchResult: '上传完成：成功 {success} 个，失败 {failed} 个',
     deleteConfirm: '确定要删除文件「{name}」吗？',
     batchDeleteConfirm: '确定要删除选中的 {count} 个文件吗？'
