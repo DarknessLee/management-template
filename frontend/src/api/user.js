@@ -123,6 +123,14 @@ export function batchUpdateUserRoleApi(data) {
   })
 }
 
+export function batchUpdateUserDeptApi(data) {
+  return request({
+    url: '/users/batch/dept',
+    method: 'put',
+    data
+  })
+}
+
 export function batchResetUserPasswordApi(data) {
   return request({
     url: '/users/batch/reset-password',

@@ -30,6 +30,7 @@
         <el-button size="small" :disabled="!selectedIds.length" @click="batchStatus(1)">{{ t('users.batchEnable') }}</el-button>
         <el-button size="small" :disabled="!selectedIds.length" @click="batchStatus(0)">{{ t('users.batchDisable') }}</el-button>
         <el-button size="small" :disabled="!selectedIds.length" @click="openBatchRoleDialog">{{ t('users.batchRole') }}</el-button>
+        <el-button size="small" :disabled="!selectedIds.length" @click="openBatchDeptDialog">{{ t('users.batchDept') }}</el-button>
         <el-button size="small" type="danger" plain :disabled="!selectedIds.length" @click="batchResetPassword">
           {{ t('users.batchReset') }}
         </el-button>
@@ -212,6 +213,28 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="batchDeptDialogVisible" :title="t('users.batchDept')" width="440px">
+      <el-form label-width="80px">
+        <el-form-item :label="t('users.form.dept')">
+          <el-tree-select
+            v-model="batchDept"
+            :data="deptTree"
+            :props="{ label: 'name', children: 'children' }"
+            node-key="id"
+            check-strictly
+            clearable
+            :placeholder="t('users.deptPlaceholder')"
+            style="width: 100%;"
+          />
+        </el-form-item>
+      </el-form>
+      <p class="batch-dept-tip">{{ t('users.batchDeptTip') }}</p>
+      <template #footer>
+        <el-button @click="batchDeptDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="batchSubmitting" @click="submitBatchDept">{{ t('common.confirm') }}</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="resetDialogVisible" :title="t('users.batchResetTitle')" width="600px">
       <el-alert :title="t('users.batchResetTip')" type="warning" :closable="false" show-icon />
       <el-table :data="resetResults" border size="small" class="reset-table">
@@ -239,7 +262,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
-import { getUsersApi, createUserApi, updateUserApi, deleteUserApi, kickoutUserApi, importUsersApi, exportUsersApi, downloadUserTemplateApi, batchUpdateUserStatusApi, batchUpdateUserRoleApi, batchResetUserPasswordApi } from '@/api/user'
+import { getUsersApi, createUserApi, updateUserApi, deleteUserApi, kickoutUserApi, importUsersApi, exportUsersApi, downloadUserTemplateApi, batchUpdateUserStatusApi, batchUpdateUserRoleApi, batchUpdateUserDeptApi, batchResetUserPasswordApi } from '@/api/user'
 import { getRolesApi } from '@/api/role'
 import { getDeptOptionsApi } from '@/api/dept'
 import { useI18n } from 'vue-i18n'
@@ -272,6 +295,8 @@ const userTableRef = ref(null)
 const selectedIds = ref([])
 const batchRoleDialogVisible = ref(false)
 const batchRole = ref('')
+const batchDeptDialogVisible = ref(false)
+const batchDept = ref(null)
 const batchSubmitting = ref(false)
 const resetDialogVisible = ref(false)
 const resetResults = ref([])
@@ -576,9 +601,31 @@ async function submitBatchRole() {
   }
 }
 
-async function batchResetPassword() {
+function openBatchDeptDialog() {
+  batchDept.value = null
+  batchDeptDialogVisible.value = true
+}
+
+async function submitBatchDept() {
+  batchSubmitting.value = true
   try {
-    await ElMessageBox.confirm(
+    const res = await batchUpdateUserDeptApi({
+      ids: selectedIds.value,
+      deptId: batchDept.value || 0
+    })
+    ElMessage.success(t('users.batchDone', { count: res.data }))
+    batchDeptDialogVisible.value = false
+    userTableRef.value?.clearSelection()
+    loadUsers()
+  } catch (error) {
+    // 拦截器已提示
+  } finally {
+    batchSubmitting.value = false
+  }
+}
+
+async function batchResetPassword() {
+  try {    await ElMessageBox.confirm(
       t('users.batchResetConfirm', { count: selectedIds.value.length }),
       t('common.confirmTitle'),
       { type: 'warning' }
@@ -751,5 +798,12 @@ function saveBlob(response, fallbackName) {
 .temp-password {
   font-family: Consolas, Monaco, monospace;
   letter-spacing: 0.5px;
+}
+
+.batch-dept-tip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--app-text-secondary);
 }
 </style>

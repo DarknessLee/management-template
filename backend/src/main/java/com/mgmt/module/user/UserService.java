@@ -206,6 +206,22 @@ public class UserService {
     }
 
     /**
+     * 批量调整部门：目标部门同样要做数据范围校验，避免把人挪到看不见的部门。
+     */
+    @Transactional
+    public int batchDept(List<Long> ids, Long deptId) {
+        Long targetDept = requireDeptId(deptId);
+        if (targetDept != 0) {
+            ensureDeptVisible(targetDept);
+        }
+        List<SysUser> users = requireBatchUsers(ids);
+        userMapper.update(null, new LambdaUpdateWrapper<SysUser>()
+                .in(SysUser::getId, users.stream().map(SysUser::getId).toList())
+                .set(SysUser::getDeptId, targetDept));
+        return users.size();
+    }
+
+    /**
      * 批量重置密码：生成满足当前密码策略的临时密码，强制下次登录改密，
      * 并让旧会话失效，避免旧密码签发的 token 继续可用。
      */

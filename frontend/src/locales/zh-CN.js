@@ -151,6 +151,8 @@ export default {
     batchEnable: '批量启用',
     batchDisable: '批量禁用',
     batchRole: '分配角色',
+    batchDept: '调整部门',
+    batchDeptTip: '不选择部门时，将清空所选用户的部门归属。',
     batchReset: '重置密码',
     batchStatusConfirm: '确认{action}选中的 {count} 个用户？',
     batchRoleRequired: '请选择角色',

@@ -151,6 +151,8 @@ export default {
     batchEnable: 'Enable',
     batchDisable: 'Disable',
     batchRole: 'Assign Role',
+    batchDept: 'Change Department',
+    batchDeptTip: 'Leaving the department empty clears the department of selected users.',
     batchReset: 'Reset Passwords',
     batchStatusConfirm: '{action} {count} selected users?',
     batchRoleRequired: 'Please select a role',

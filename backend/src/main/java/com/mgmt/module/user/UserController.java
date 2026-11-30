@@ -4,6 +4,7 @@ import com.mgmt.common.PageResult;
 import com.mgmt.common.Result;
 import com.mgmt.module.user.dto.UserBatchResetRequest;
 import com.mgmt.module.user.dto.UserBatchRoleRequest;
+import com.mgmt.module.user.dto.UserBatchDeptRequest;
 import com.mgmt.module.user.dto.UserBatchStatusRequest;
 import com.mgmt.module.user.dto.UserCreateRequest;
 import com.mgmt.module.user.dto.UserImportResult;
@@ -124,6 +125,13 @@ public class UserController {
     @OperationLog(module = "用户管理", action = "批量分配角色")
     public Result<Integer> batchRole(@Valid @RequestBody UserBatchRoleRequest request) {
         return Result.ok(userService.batchRole(request.getIds(), request.getRole()));
+    }
+
+    @PutMapping("/batch/dept")
+    @RequirePermission("users:edit")
+    @OperationLog(module = "用户管理", action = "批量调整部门")
+    public Result<Integer> batchDept(@Valid @RequestBody UserBatchDeptRequest request) {
+        return Result.ok(userService.batchDept(request.getIds(), request.getDeptId()));
     }
 
     @Operation(summary = "批量重置密码")
