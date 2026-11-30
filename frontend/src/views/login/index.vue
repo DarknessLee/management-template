@@ -55,7 +55,10 @@
           </div>
         </el-form-item>
         <el-form-item>
-          <el-checkbox v-model="loginForm.rememberMe">{{ t('login.rememberMe') }}</el-checkbox>
+          <div class="remember-row">
+            <el-checkbox v-model="loginForm.rememberUsername">{{ t('login.rememberUsername') }}</el-checkbox>
+            <el-checkbox v-model="loginForm.rememberMe">{{ t('login.rememberMe') }}</el-checkbox>
+          </div>
         </el-form-item>
         <!-- 让回车也触发登录事件 -->
         <el-form-item>
@@ -100,11 +103,14 @@ const loading = ref(false)
 const captchaImage = ref('')
 const captchaKey = ref('')
 
+const REMEMBER_USERNAME_KEY = 'mgmt_remember_username'
+
 const loginForm = reactive({
   username: '',
   password: '',
   captchaCode: '',
-  rememberMe: false
+  rememberMe: false,
+  rememberUsername: false
 })
 
 // 用 computed 让校验提示跟随语言切换
@@ -124,6 +130,11 @@ const rules = computed(() => ({
 
 onMounted(() => {
   siteStore.load()
+  const remembered = localStorage.getItem(REMEMBER_USERNAME_KEY)
+  if (remembered) {
+    loginForm.username = remembered
+    loginForm.rememberUsername = true
+  }
   loadCaptcha()
 })
 
@@ -154,6 +165,11 @@ async function handleLogin() {
       loginForm.rememberMe
     )
     if (ok) {
+      if (loginForm.rememberUsername) {
+        localStorage.setItem(REMEMBER_USERNAME_KEY, loginForm.username)
+      } else {
+        localStorage.removeItem(REMEMBER_USERNAME_KEY)
+      }
       ElMessage.success(t('login.success'))
       router.push('/dashboard')
     } else {
@@ -210,6 +226,13 @@ async function handleLogin() {
 
 .login-form {
   margin-bottom: 20px;
+}
+
+.remember-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
 }
 
 .login-btn {

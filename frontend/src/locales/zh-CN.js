@@ -38,6 +38,7 @@ export default {
     passwordLength: '密码长度在6到20个字符',
     captchaRequired: '请输入验证码',
     rememberMe: '记住我（7 天内免登录）',
+    rememberUsername: '记住用户名',
     success: '登录成功'
   },
   forcePassword: {

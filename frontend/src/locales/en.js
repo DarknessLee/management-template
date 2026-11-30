@@ -38,6 +38,7 @@ export default {
     passwordLength: 'Password must be 6 to 20 characters',
     captchaRequired: 'Please enter captcha',
     rememberMe: 'Remember me for 7 days',
+    rememberUsername: 'Remember username',
     success: 'Signed in successfully'
   },
   forcePassword: {
