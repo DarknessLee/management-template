@@ -586,8 +586,9 @@ export default {
     typeOffice: 'Office',
     typeText: '文本',
     typeArchive: '压缩包',
-    sizeLimit: '文件大小不能超过 20MB',
-    uploadSuccess: '上传成功',
+    sizeLimitName: '「{name}」超过 20MB，已跳过上传',
+    uploading: '上传中（{count}）',
+    uploadBatchResult: '上传完成：成功 {success} 个，失败 {failed} 个',
     deleteConfirm: '确定要删除文件「{name}」吗？',
     batchDeleteConfirm: '确定要删除选中的 {count} 个文件吗？'
   },

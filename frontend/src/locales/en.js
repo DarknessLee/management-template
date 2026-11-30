@@ -586,8 +586,9 @@ export default {
     typeOffice: 'Office',
     typeText: 'Text',
     typeArchive: 'Archives',
-    sizeLimit: 'File size cannot exceed 20MB',
-    uploadSuccess: 'Uploaded successfully',
+    sizeLimitName: '"{name}" exceeds 20MB and was skipped',
+    uploading: 'Uploading ({count})',
+    uploadBatchResult: 'Upload finished: {success} succeeded, {failed} failed',
     deleteConfirm: 'Delete file "{name}"?',
     batchDeleteConfirm: 'Delete the {count} selected files?'
   },

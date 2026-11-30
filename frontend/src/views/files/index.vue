@@ -14,13 +14,14 @@
         </el-button>
         <el-upload
           v-if="canEdit"
+          multiple
           :show-file-list="false"
           :http-request="handleUpload"
           :accept="acceptTypes"
         >
           <el-button type="primary" :loading="uploading">
             <el-icon><component :is="icons.Upload" /></el-icon>
-            {{ t('files.upload') }}
+            {{ uploading ? t('files.uploading', { count: uploadPending }) : t('files.upload') }}
           </el-button>
         </el-upload>
       </div>
@@ -186,6 +187,10 @@ const typeFilter = ref('')
 const selectedIds = ref([])
 const loading = ref(false)
 const uploading = ref(false)
+const uploadPending = ref(0)
+let uploadSuccessCount = 0
+let uploadFailedCount = 0
+let uploadFinishTimer = null
 const previewVisible = ref(false)
 const previewUrl = ref('')
 const previewName = ref('')
@@ -267,22 +272,48 @@ function handleCurrentChange(page) {
 }
 
 async function handleUpload({ file }) {
-  if (file.size > 20 * 1024 * 1024) {
-    ElMessage.warning(t('files.sizeLimit'))
-    return
-  }
-
+  uploadPending.value += 1
   uploading.value = true
   try {
+    if (file.size > 20 * 1024 * 1024) {
+      ElMessage.warning(t('files.sizeLimitName', { name: file.name }))
+      uploadFailedCount += 1
+      return
+    }
     await uploadFileApi(file)
-    ElMessage.success(t('files.uploadSuccess'))
+    uploadSuccessCount += 1
+  } catch (error) {
+    // 拦截器已提示
+    uploadFailedCount += 1
+  } finally {
+    uploadPending.value -= 1
+    if (uploadPending.value === 0) {
+      // el-upload 会在同一轮同步调用中依次发起多个请求，延迟到本轮结束后再汇总
+      clearTimeout(uploadFinishTimer)
+      uploadFinishTimer = setTimeout(finishUploadBatch, 0)
+    }
+  }
+}
+
+function finishUploadBatch() {
+  if (uploadPending.value > 0 || !uploading.value) {
+    return
+  }
+  uploading.value = false
+  const success = uploadSuccessCount
+  const failed = uploadFailedCount
+  uploadSuccessCount = 0
+  uploadFailedCount = 0
+
+  if (success) {
     pagination.page = 1
     loadFiles()
     loadStats()
-  } catch (error) {
-    // 拦截器已提示
-  } finally {
-    uploading.value = false
+  }
+  if (failed) {
+    ElMessage.warning(t('files.uploadBatchResult', { success, failed }))
+  } else {
+    ElMessage.success(t('files.uploadBatchResult', { success, failed: 0 }))
   }
 }
 
