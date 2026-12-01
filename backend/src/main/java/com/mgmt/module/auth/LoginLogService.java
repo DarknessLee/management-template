@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mgmt.common.PageResult;
 import com.mgmt.module.auth.dto.LoginLogStatsVO;
 import com.mgmt.module.auth.dto.LoginSecurityVO;
+import com.mgmt.module.auth.dto.LoginTrendVO;
 import com.mgmt.module.auth.entity.LoginLog;
 import com.mgmt.module.auth.mapper.LoginLogMapper;
 import com.mgmt.module.role.DataScopeService;
@@ -22,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -134,6 +136,75 @@ public class LoginLogService {
     private long countWithScope(int success, LocalDateTime start, LocalDateTime end) {
         QueryWrapper<LoginLog> wrapper = rangeWrapper(success, start, end);
         return wrapper == null ? 0 : loginLogMapper.selectCount(wrapper);
+    }
+
+    /**
+     * 近 N 天每日登录成功/失败次数，没有记录的日期补 0，避免前端图表缺列。
+     */
+    public List<LoginTrendVO> trend(int days) {
+        int span = Math.max(1, Math.min(days, 30));
+        LocalDate today = LocalDate.now();
+        LocalDate from = today.minusDays(span - 1L);
+        LocalDateTime start = from.atStartOfDay();
+        LocalDateTime end = today.plusDays(1).atStartOfDay();
+
+        Map<LocalDate, long[]> counts = new HashMap<>();
+        QueryWrapper<LoginLog> wrapper = new QueryWrapper<>();
+        wrapper.select("DATE(login_time) AS day", "success AS success", "COUNT(*) AS cnt")
+                .ge("login_time", start)
+                .lt("login_time", end);
+
+        // 与列表、统计保持一致，按当前角色的数据范围过滤
+        List<Long> visibleUserIds = dataScopeService.visibleUserIds();
+        if (visibleUserIds == null || !visibleUserIds.isEmpty()) {
+            if (visibleUserIds != null) {
+                wrapper.in("user_id", visibleUserIds);
+            }
+            wrapper.groupBy("DATE(login_time)", "success").orderByAsc("day");
+            for (Map<String, Object> row : loginLogMapper.selectMaps(wrapper)) {
+                LocalDate day = toLocalDate(row.get("day"));
+                if (day == null) {
+                    continue;
+                }
+                long count = ((Number) row.get("cnt")).longValue();
+                long[] pair = counts.computeIfAbsent(day, key -> new long[2]);
+                if (((Number) row.get("success")).intValue() == 1) {
+                    pair[0] += count;
+                } else {
+                    pair[1] += count;
+                }
+            }
+        }
+
+        List<LoginTrendVO> list = new ArrayList<>(span);
+        for (int i = 0; i < span; i++) {
+            LocalDate day = from.plusDays(i);
+            long[] pair = counts.getOrDefault(day, new long[2]);
+            LoginTrendVO vo = new LoginTrendVO();
+            vo.setDate(day.toString());
+            vo.setSuccess(pair[0]);
+            vo.setFailed(pair[1]);
+            list.add(vo);
+        }
+        return list;
+    }
+
+    private LocalDate toLocalDate(Object value) {
+        if (value instanceof LocalDate localDate) {
+            return localDate;
+        }
+        if (value instanceof java.sql.Date sqlDate) {
+            return sqlDate.toLocalDate();
+        }
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value);
+        try {
+            return LocalDate.parse(text.length() > 10 ? text.substring(0, 10) : text);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /**

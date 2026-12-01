@@ -31,6 +31,14 @@ export function getLoginLogStatsApi() {
   })
 }
 
+export function getLoginTrendApi(days = 7) {
+  return request({
+    url: '/login-logs/trend',
+    method: 'get',
+    params: { days }
+  })
+}
+
 export function unlockLoginAccountApi(username) {
   return request({
     url: '/login-logs/unlock',

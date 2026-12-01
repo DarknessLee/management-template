@@ -816,6 +816,10 @@ export default {
     },
     success: '成功',
     failed: '失败',
+    trendTitle: '登录趋势',
+    trendSubtitle: '近 7 天每日成功 / 失败次数',
+    trendAria: '近7天登录成功与失败趋势',
+    trendItemTip: '{date}：成功 {success} 次，失败 {failed} 次',
     columns: {
       id: 'ID',
       username: '登录名',

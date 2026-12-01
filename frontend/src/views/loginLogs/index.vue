@@ -58,6 +58,36 @@
       </div>
     </div>
 
+    <div class="card trend-card">
+      <div class="security-header">
+        <div>
+          <h3 class="security-title">{{ t('loginLogs.trendTitle') }}</h3>
+          <p class="security-tip">{{ t('loginLogs.trendSubtitle') }}</p>
+        </div>
+        <div class="trend-legend">
+          <span class="legend-item"><i class="legend-dot is-success"></i>{{ t('loginLogs.success') }}</span>
+          <span class="legend-item"><i class="legend-dot is-danger"></i>{{ t('loginLogs.failed') }}</span>
+        </div>
+      </div>
+      <div class="trend-chart" role="img" :aria-label="t('loginLogs.trendAria')">
+        <div v-for="item in trend" :key="item.date" class="trend-col">
+          <div class="trend-bars">
+            <div
+              class="trend-bar is-success"
+              :style="{ height: barHeight(item.success) }"
+              :title="t('loginLogs.trendItemTip', { date: item.date, success: item.success, failed: item.failed })"
+            ></div>
+            <div
+              class="trend-bar is-danger"
+              :style="{ height: barHeight(item.failed) }"
+              :title="t('loginLogs.trendItemTip', { date: item.date, success: item.success, failed: item.failed })"
+            ></div>
+          </div>
+          <span class="trend-date">{{ item.date.slice(5) }}</span>
+        </div>
+      </div>
+    </div>
+
     <div class="card security-card">
       <div class="security-header">
         <div>
@@ -168,13 +198,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getLoginLogsApi,
   exportLoginLogsApi,
   getLoginSecurityApi,
   getLoginLogStatsApi,
+  getLoginTrendApi,
   unlockLoginAccountApi,
   cleanLoginLogsApi
 } from '@/api/loginLog'
@@ -195,6 +226,21 @@ const stats = ref({
   topFailReasons: []
 })
 const timeRange = ref([])
+const trend = ref([])
+
+const trendMax = computed(() => {
+  const max = Math.max(0, ...trend.value.flatMap(item => [item.success, item.failed]))
+  return max || 1
+})
+
+function barHeight(value) {
+  if (!value) {
+    return '0%'
+  }
+  // 非零值至少保留一点高度，避免个位数看起来像没有数据
+  return `${Math.max(3, Math.round((value / trendMax.value) * 100))}%`
+}
+
 const pagination = reactive({
   page: 1,
   size: 10,
@@ -209,6 +255,7 @@ onMounted(() => {
   loadLogs()
   loadSecurity()
   loadStats()
+  loadTrend()
 })
 
 async function loadLogs() {
@@ -241,6 +288,15 @@ async function loadStats() {
   try {
     const res = await getLoginLogStatsApi()
     stats.value = res.data
+  } catch (error) {
+    // 拦截器已提示
+  }
+}
+
+async function loadTrend() {
+  try {
+    const res = await getLoginTrendApi(7)
+    trend.value = res.data
   } catch (error) {
     // 拦截器已提示
   }
@@ -342,6 +398,7 @@ async function cleanLogs() {
     pagination.page = 1
     loadLogs()
     loadStats()
+    loadTrend()
   } catch (error) {
     // 拦截器已提示
   } finally {
@@ -409,6 +466,83 @@ function formatDuration(row) {
 
 .security-card {
   margin-bottom: 20px;
+}
+
+.trend-card {
+  margin-bottom: 20px;
+}
+
+.trend-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--app-text-secondary);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.legend-dot.is-success {
+  background: #67c23a;
+}
+
+.legend-dot.is-danger {
+  background: #f56c6c;
+}
+
+.trend-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 8px 4px 0;
+}
+
+.trend-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.trend-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 140px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.trend-bar {
+  width: 18px;
+  border-radius: 3px 3px 0 0;
+  transition: height 0.3s ease;
+}
+
+.trend-bar.is-success {
+  background: #67c23a;
+}
+
+.trend-bar.is-danger {
+  background: #f56c6c;
+}
+
+.trend-date {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--app-text-secondary);
 }
 
 .stat-grid {

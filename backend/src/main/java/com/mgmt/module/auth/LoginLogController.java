@@ -6,6 +6,7 @@ import com.mgmt.common.PageResult;
 import com.mgmt.common.Result;
 import com.mgmt.module.auth.dto.LoginLogStatsVO;
 import com.mgmt.module.auth.dto.LoginSecurityVO;
+import com.mgmt.module.auth.dto.LoginTrendVO;
 import com.mgmt.module.auth.entity.LoginLog;
 import com.mgmt.security.OperationLog;
 import com.mgmt.security.RequirePermission;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 登录日志只读接口，与操作日志共用 logs:view 权限。
@@ -90,6 +92,15 @@ public class LoginLogController {
     @RequirePermission("logs:view")
     public Result<LoginLogStatsVO> stats() {
         return Result.ok(loginLogService.stats());
+    }
+
+    /**
+     * 近 N 天每日登录成功/失败次数，供登录日志趋势图使用。
+     */
+    @GetMapping("/trend")
+    @RequirePermission("logs:view")
+    public Result<List<LoginTrendVO>> trend(@RequestParam(defaultValue = "7") int days) {
+        return Result.ok(loginLogService.trend(days));
     }
 
     @PostMapping("/unlock")
