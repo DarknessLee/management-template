@@ -41,6 +41,12 @@ public interface SysOperationLogMapper extends BaseMapper<SysOperationLog> {
     List<Map<String, Object>> countOperationByDay(@Param("start") LocalDateTime start);
 
     /**
+     * 日志中出现过的业务模块，用于前端模块筛选下拉。
+     */
+    @Select("SELECT DISTINCT module FROM sys_operation_log ORDER BY module")
+    List<String> listModules();
+
+    /**
      * 分批删除过期日志。带上 LIMIT 后，InnoDB 命中 create_time 索引扫到足够行数就停止，
      * 不会一次锁住整张表；没有 ORDER BY 也能工作，排序反而会让索引利用变差。
      */

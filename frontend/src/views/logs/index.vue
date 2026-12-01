@@ -134,19 +134,20 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getLogsApi, getLogStatsApi, exportLogsApi, cleanLogsApi } from '@/api/log'
+import { getLogsApi, getLogStatsApi, getLogModulesApi, exportLogsApi, cleanLogsApi } from '@/api/log'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
-// 模块值需要与后端记录保持一致，仅切换展示文案
-const moduleOptions = computed(() => [
-  { value: '用户管理', label: t('logs.moduleUsers') },
-  { value: '角色管理', label: t('logs.moduleRoles') },
-  { value: '系统设置', label: t('logs.moduleSettings') }
-])
+// 模块值以后端日志中出现过的为准，已知模块切换展示文案，其余直接展示原值
+const moduleLabelKeys = {
+  用户管理: 'logs.moduleUsers',
+  角色管理: 'logs.moduleRoles',
+  系统设置: 'logs.moduleSettings'
+}
+const moduleOptions = ref([])
 
 const logList = ref([])
 const stats = ref({
@@ -170,7 +171,20 @@ const searchForm = reactive({
 onMounted(() => {
   loadLogs()
   loadStats()
+  loadModules()
 })
+
+async function loadModules() {
+  try {
+    const res = await getLogModulesApi()
+    moduleOptions.value = res.data.map(value => ({
+      value,
+      label: moduleLabelKeys[value] ? t(moduleLabelKeys[value]) : value
+    }))
+  } catch (error) {
+    // 拦截器已提示
+  }
+}
 
 async function loadStats() {
   try {

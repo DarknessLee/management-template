@@ -43,6 +43,13 @@ public class OperationLogService {
     }
 
     /**
+     * 日志中出现过的业务模块，供前端筛选下拉使用。
+     */
+    public List<String> listModules() {
+        return logMapper.listModules();
+    }
+
+    /**
      * 分批删除指定时间之前的日志，返回删除总条数。
      * 每批一个短事务；单次任务最多循环 100 轮，防止积压过多时一直占着调度线程。
      */

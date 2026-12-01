@@ -15,6 +15,13 @@ export function getLogStatsApi() {
   })
 }
 
+export function getLogModulesApi() {
+  return request({
+    url: '/logs/modules',
+    method: 'get'
+  })
+}
+
 export function exportLogsApi(params) {
   return request({
     url: '/logs/export',

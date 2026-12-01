@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 操作日志查询、导出与清理接口。直接返回实体，因为查询结果不含敏感字段，
@@ -83,5 +84,14 @@ public class LogController {
     @RequirePermission("logs:view")
     public Result<OperationLogStatsVO> stats() {
         return Result.ok(logService.stats());
+    }
+
+    /**
+     * 日志中出现过的模块，供前端筛选下拉使用。
+     */
+    @GetMapping("/modules")
+    @RequirePermission("logs:view")
+    public Result<List<String>> modules() {
+        return Result.ok(logService.listModules());
     }
 }
