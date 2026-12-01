@@ -2,14 +2,44 @@
   <div class="page-container">
     <div class="page-header">
       <h2 class="page-title">{{ t('onlineUsers.title') }}</h2>
-      <el-button :loading="loading" @click="loadOnlineUsers">
-        <el-icon><component :is="icons.Refresh" /></el-icon>
-        {{ t('onlineUsers.refresh') }}
-      </el-button>
+      <el-input
+        v-model="keyword"
+        :placeholder="t('onlineUsers.searchPlaceholder')"
+        clearable
+        class="keyword-input"
+      />
+      <div class="header-actions">
+        <el-button
+          v-if="canKick"
+          type="danger"
+          plain
+          :disabled="!selectedIds.length"
+          @click="kickSelected"
+        >
+          {{ t('onlineUsers.batchKickout') }}{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
+        </el-button>
+        <el-switch
+          v-model="autoRefresh"
+          :active-text="t('onlineUsers.autoRefresh')"
+          @change="handleAutoRefreshChange"
+        />
+        <el-button :loading="loading" @click="loadOnlineUsers">
+          <el-icon><component :is="icons.Refresh" /></el-icon>
+          {{ t('onlineUsers.refresh') }}
+        </el-button>
+      </div>
     </div>
 
     <div class="card">
-      <el-table v-loading="loading" :data="onlineUsers" border stripe>
+      <el-table
+        v-loading="loading"
+        :data="filteredUsers"
+        row-key="userId"
+        border
+        stripe
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column v-if="canKick" type="selection" width="46" :selectable="canSelect" />
         <el-table-column prop="username" :label="t('onlineUsers.columns.username')" width="150" />
         <el-table-column prop="realName" :label="t('onlineUsers.columns.realName')" width="150" />
         <el-table-column :label="t('onlineUsers.columns.role')" width="130">
@@ -39,7 +69,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { getOnlineUsersApi } from '@/api/online'
@@ -56,10 +86,28 @@ const currentUserId = computed(() => userStore.userInfo?.id)
 
 const onlineUsers = ref([])
 const loading = ref(false)
+const keyword = ref('')
+const selectedIds = ref([])
+const autoRefresh = ref(false)
+let refreshTimer = null
+
+const AUTO_REFRESH_INTERVAL = 30 * 1000
+
+const filteredUsers = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) {
+    return onlineUsers.value
+  }
+  return onlineUsers.value.filter(user =>
+    [user.username, user.realName, user.ip].some(value => (value || '').toLowerCase().includes(kw))
+  )
+})
 
 onMounted(() => {
   loadOnlineUsers()
 })
+
+onUnmounted(stopAutoRefresh)
 
 async function loadOnlineUsers() {
   loading.value = true
@@ -70,6 +118,31 @@ async function loadOnlineUsers() {
     // 拦截器已提示
   } finally {
     loading.value = false
+  }
+}
+
+function handleSelectionChange(rows) {
+  selectedIds.value = rows.map(row => row.userId)
+}
+
+// 当前登录用户不能勾选，避免把自己踢下线
+function canSelect(row) {
+  return row.userId !== currentUserId.value
+}
+
+function handleAutoRefreshChange(enable) {
+  stopAutoRefresh()
+  if (!enable) {
+    return
+  }
+  refreshTimer = setInterval(loadOnlineUsers, AUTO_REFRESH_INTERVAL)
+  ElMessage.success(t('onlineUsers.autoRefreshOn'))
+}
+
+function stopAutoRefresh() {
+  if (refreshTimer) {
+    clearInterval(refreshTimer)
+    refreshTimer = null
   }
 }
 
@@ -92,9 +165,54 @@ async function kickUser(row) {
     // 拦截器已提示
   }
 }
+
+async function kickSelected() {
+  const ids = [...selectedIds.value]
+  if (!ids.length) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      t('onlineUsers.batchConfirm', { count: ids.length }),
+      t('common.confirmTitle'),
+      { type: 'warning' }
+    )
+  } catch (error) {
+    return
+  }
+
+  const results = await Promise.allSettled(ids.map(id => kickoutUserApi(id)))
+  const succeeded = results.filter(item => item.status === 'fulfilled')
+  const sessions = succeeded.reduce((sum, item) => sum + (item.value.data || 0), 0)
+  const failed = ids.length - succeeded.length
+
+  if (succeeded.length) {
+    ElMessage.success(t('onlineUsers.batchKicked', { count: succeeded.length, sessions }))
+  }
+  if (failed) {
+    ElMessage.warning(t('onlineUsers.batchKickFailed', { count: failed }))
+  }
+  selectedIds.value = []
+  loadOnlineUsers()
+}
 </script>
 
 <style scoped>
+.page-header {
+  gap: 12px;
+}
+
+.keyword-input {
+  width: 240px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
 .tip {
   margin-top: 12px;
   font-size: 13px;

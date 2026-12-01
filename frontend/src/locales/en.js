@@ -839,6 +839,13 @@ export default {
   onlineUsers: {
     title: 'Online Users',
     refresh: 'Refresh',
+    searchPlaceholder: 'Search username, name or IP',
+    autoRefresh: 'Auto refresh',
+    autoRefreshOn: 'Auto refresh enabled, updates every 30 seconds',
+    batchKickout: 'Force Offline',
+    batchConfirm: 'Force the {count} selected users offline? All their sessions will be cleared.',
+    batchKicked: '{count} user(s) forced offline, {sessions} session(s) cleared',
+    batchKickFailed: '{count} user(s) failed to go offline',
     columns: {
       username: 'Username',
       realName: 'Name',

@@ -839,6 +839,13 @@ export default {
   onlineUsers: {
     title: '在线用户',
     refresh: '刷新',
+    searchPlaceholder: '搜索用户名、姓名或 IP',
+    autoRefresh: '自动刷新',
+    autoRefreshOn: '已开启自动刷新，每 30 秒更新一次',
+    batchKickout: '批量下线',
+    batchConfirm: '确定强制选中的 {count} 个用户下线吗？其全部会话都会被清除。',
+    batchKicked: '已下线 {count} 个用户，清理 {sessions} 个会话',
+    batchKickFailed: '{count} 个用户下线失败',
     columns: {
       username: '用户名',
       realName: '姓名',
