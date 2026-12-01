@@ -1,5 +1,7 @@
 package com.mgmt.module.auth;
 
+import com.mgmt.common.BizException;
+import com.mgmt.common.I18n;
 import com.mgmt.common.PageResult;
 import com.mgmt.common.Result;
 import com.mgmt.module.auth.dto.LoginLogStatsVO;
@@ -13,6 +15,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,6 +52,20 @@ public class LoginLogController {
                 .contentType(MediaType.parseMediaType(
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(data);
+    }
+
+    /**
+     * 手动清理指定时间之前的登录日志，分批删除，返回删除条数。
+     */
+    @DeleteMapping("/clean")
+    @RequirePermission("logs:clean")
+    @OperationLog(module = "登录日志", action = "清理日志")
+    public Result<Integer> clean(
+            @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime before) {
+        if (before.isAfter(LocalDateTime.now())) {
+            throw new BizException(I18n.get("log.cleanTimeFuture"));
+        }
+        return Result.ok(loginLogService.deleteBefore(before, 1000));
     }
 
     @GetMapping

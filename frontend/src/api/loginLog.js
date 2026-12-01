@@ -38,3 +38,11 @@ export function unlockLoginAccountApi(username) {
     params: { username }
   })
 }
+
+export function cleanLoginLogsApi(before) {
+  return request({
+    url: '/login-logs/clean',
+    method: 'delete',
+    params: { before }
+  })
+}

@@ -4,7 +4,33 @@
       <h2 class="page-title">{{ t('loginLogs.title') }}</h2>
       <span class="page-tip">{{ t('loginLogs.tip') }}</span>
       <el-button @click="exportLogs">{{ t('loginLogs.export') }}</el-button>
+      <el-button v-permission="'logs:clean'" type="danger" plain @click="openCleanDialog">{{ t('loginLogs.clean') }}</el-button>
     </div>
+
+    <el-dialog :title="t('loginLogs.cleanTitle')" v-model="cleanDialogVisible" width="460px">
+      <el-form label-width="90px">
+        <el-form-item :label="t('loginLogs.cleanDate')">
+          <el-date-picker
+            v-model="cleanDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            :placeholder="t('loginLogs.cleanDatePlaceholder')"
+            :disabled-date="disableFutureDate"
+            style="width: 100%;"
+          />
+        </el-form-item>
+      </el-form>
+      <el-alert
+        :title="t('loginLogs.cleanAlert')"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
+      <template #footer>
+        <el-button @click="cleanDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="danger" :loading="cleaning" @click="cleanLogs">{{ t('loginLogs.cleanConfirm') }}</el-button>
+      </template>
+    </el-dialog>
 
     <div class="stat-grid">
       <div class="stat-card">
@@ -149,7 +175,8 @@ import {
   exportLoginLogsApi,
   getLoginSecurityApi,
   getLoginLogStatsApi,
-  unlockLoginAccountApi
+  unlockLoginAccountApi,
+  cleanLoginLogsApi
 } from '@/api/loginLog'
 import { useI18n } from 'vue-i18n'
 
@@ -288,6 +315,40 @@ async function exportLogs() {
   }
 }
 
+const cleanDialogVisible = ref(false)
+const cleanDate = ref('')
+const cleaning = ref(false)
+
+function openCleanDialog() {
+  cleanDate.value = ''
+  cleanDialogVisible.value = true
+}
+
+function disableFutureDate(date) {
+  return date.getTime() > Date.now()
+}
+
+async function cleanLogs() {
+  if (!cleanDate.value) {
+    ElMessage.warning(t('loginLogs.cleanNoDate'))
+    return
+  }
+
+  cleaning.value = true
+  try {
+    const res = await cleanLoginLogsApi(`${cleanDate.value} 23:59:59`)
+    ElMessage.success(t('loginLogs.cleanSuccess', { count: res.data }))
+    cleanDialogVisible.value = false
+    pagination.page = 1
+    loadLogs()
+    loadStats()
+  } catch (error) {
+    // 拦截器已提示
+  } finally {
+    cleaning.value = false
+  }
+}
+
 function saveBlob(response, fallbackName) {
   const disposition = response.headers['content-disposition'] || ''
   const match = disposition.match(/filename="?([^";]+)"?/)
@@ -300,7 +361,8 @@ function saveBlob(response, fallbackName) {
   URL.revokeObjectURL(url)
 }
 
-function formatDuration(row) {  if (!row.logoutTime) {
+function formatDuration(row) {
+  if (!row.logoutTime) {
     return '—'
   }
   // 兼容 "yyyy-MM-dd HH:mm:ss"，Safari 下需要把连字符换成斜杠
