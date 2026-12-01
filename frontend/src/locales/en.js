@@ -819,6 +819,7 @@ export default {
     trendTitle: 'Login Trend',
     trendSubtitle: 'Success / failure counts over the last 7 days',
     trendAria: 'Login success and failure trend over the last 7 days',
+    trendLogScale: ' (log scale keeps small values visible)',
     trendItemTip: '{date}: {success} succeeded, {failed} failed',
     columns: {
       id: 'ID',

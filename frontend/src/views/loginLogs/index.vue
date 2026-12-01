@@ -62,7 +62,9 @@
       <div class="security-header">
         <div>
           <h3 class="security-title">{{ t('loginLogs.trendTitle') }}</h3>
-          <p class="security-tip">{{ t('loginLogs.trendSubtitle') }}</p>
+          <p class="security-tip">
+            {{ t('loginLogs.trendSubtitle') }}<span v-if="useLogScale">{{ t('loginLogs.trendLogScale') }}</span>
+          </p>
         </div>
         <div class="trend-legend">
           <span class="legend-item"><i class="legend-dot is-success"></i>{{ t('loginLogs.success') }}</span>
@@ -70,20 +72,30 @@
         </div>
       </div>
       <div class="trend-chart" role="img" :aria-label="t('loginLogs.trendAria')">
-        <div v-for="item in trend" :key="item.date" class="trend-col">
-          <div class="trend-bars">
-            <div
-              class="trend-bar is-success"
-              :style="{ height: barHeight(item.success) }"
-              :title="t('loginLogs.trendItemTip', { date: item.date, success: item.success, failed: item.failed })"
-            ></div>
-            <div
-              class="trend-bar is-danger"
-              :style="{ height: barHeight(item.failed) }"
-              :title="t('loginLogs.trendItemTip', { date: item.date, success: item.success, failed: item.failed })"
-            ></div>
+        <div class="trend-axis">
+          <span
+            v-for="tick in trendTicks"
+            :key="tick.value"
+            class="axis-tick"
+            :style="{ bottom: tick.percent + '%' }"
+          >{{ tickLabel(tick.value) }}</span>
+        </div>
+        <div class="trend-cols">
+          <div v-for="item in trend" :key="item.date" class="trend-col">
+            <div class="trend-bars">
+              <div
+                class="trend-bar is-success"
+                :style="{ height: barHeight(item.success) }"
+                :title="t('loginLogs.trendItemTip', { date: item.date, success: item.success, failed: item.failed })"
+              ></div>
+              <div
+                class="trend-bar is-danger"
+                :style="{ height: barHeight(item.failed) }"
+                :title="t('loginLogs.trendItemTip', { date: item.date, success: item.success, failed: item.failed })"
+              ></div>
+            </div>
+            <span class="trend-date">{{ item.date.slice(5) }}</span>
           </div>
-          <span class="trend-date">{{ item.date.slice(5) }}</span>
         </div>
       </div>
     </div>
@@ -228,17 +240,51 @@ const stats = ref({
 const timeRange = ref([])
 const trend = ref([])
 
+// 最大值超过该阈值时改用对数刻度，避免极端值把其余柱子压到最低高度
+const LOG_SCALE_THRESHOLD = 10
+
 const trendMax = computed(() => {
   const max = Math.max(0, ...trend.value.flatMap(item => [item.success, item.failed]))
   return max || 1
 })
 
+const useLogScale = computed(() => trendMax.value > LOG_SCALE_THRESHOLD)
+
+const trendTicks = computed(() => {
+  const max = trendMax.value
+  if (!useLogScale.value) {
+    const mid = Math.round(max / 2)
+    return [...new Set([0, mid, max])].map(value => ({
+      value,
+      percent: (value / max) * 100
+    }))
+  }
+  const ticks = [{ value: 0, percent: 0 }]
+  for (let step = 1; step <= max; step *= 10) {
+    ticks.push({ value: step, percent: logPercent(step, max) })
+  }
+  return ticks
+})
+
+function logPercent(value, max) {
+  return ((Math.log10(value) + 1) / (Math.log10(max) + 1)) * 100
+}
+
+function tickLabel(value) {
+  if (value >= 1000) {
+    return `${value / 1000}k`
+  }
+  return String(value)
+}
+
 function barHeight(value) {
   if (!value) {
     return '0%'
   }
-  // 非零值至少保留一点高度，避免个位数看起来像没有数据
-  return `${Math.max(3, Math.round((value / trendMax.value) * 100))}%`
+  if (!useLogScale.value) {
+    return `${Math.max(4, Math.round((value / trendMax.value) * 100))}%`
+  }
+  return `${Math.max(2, Math.round(logPercent(value, trendMax.value)))}%`
 }
 
 const pagination = reactive({
@@ -502,9 +548,32 @@ function formatDuration(row) {
 
 .trend-chart {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
+  gap: 8px;
   padding: 8px 4px 0;
+}
+
+.trend-axis {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 140px;
+}
+
+.axis-tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 11px;
+  color: var(--app-text-secondary);
+  white-space: nowrap;
+}
+
+.trend-cols {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
 }
 
 .trend-col {
