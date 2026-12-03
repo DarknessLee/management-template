@@ -10,6 +10,15 @@
       <h2 class="page-title">{{ t('files.title') }}</h2>
       <div class="header-actions">
         <el-button
+          type="primary"
+          plain
+          :loading="downloading"
+          :disabled="!selectedIds.length"
+          @click="downloadSelected"
+        >
+          {{ t('files.batchDownload') }}{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
+        </el-button>
+        <el-button
           v-if="canEdit"
           type="danger"
           plain
@@ -175,7 +184,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Upload } from '@element-plus/icons-vue'
-import { getFilesApi, getFileStatsApi, uploadFileApi, deleteFileApi, deleteFilesApi, downloadFileApi, previewFileApi } from '@/api/file'
+import { getFilesApi, getFileStatsApi, uploadFileApi, deleteFileApi, deleteFilesApi, downloadFileApi, downloadFilesApi, previewFileApi } from '@/api/file'
 import { useUserStore } from '@/stores/user'
 import { useI18n } from 'vue-i18n'
 
@@ -209,6 +218,7 @@ const typeFilter = ref('')
 const selectedIds = ref([])
 const loading = ref(false)
 const uploading = ref(false)
+const downloading = ref(false)
 const uploadTotal = ref(0)
 const uploadSuccess = ref(0)
 const uploadFailed = ref(0)
@@ -403,6 +413,22 @@ async function downloadFile(row) {
     saveBlob(response, row.originalName)
   } catch (error) {
     // 拦截器已提示
+  }
+}
+
+async function downloadSelected() {
+  const ids = selectedIds.value
+  if (!ids.length) {
+    return
+  }
+  downloading.value = true
+  try {
+    const response = await downloadFilesApi(ids)
+    saveBlob(response, `files-${new Date().toISOString().slice(0, 10)}.zip`)
+  } catch (error) {
+    // 拦截器已提示
+  } finally {
+    downloading.value = false
   }
 }
 

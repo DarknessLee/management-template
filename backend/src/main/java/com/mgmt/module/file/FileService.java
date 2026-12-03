@@ -21,6 +21,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -28,11 +30,14 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * 文件上传、下载与删除。
@@ -169,6 +174,52 @@ public class FileService {
 
     public void delete(Long id) {
         remove(requireFile(id));
+    }
+
+    /**
+     * 批量打包下载：按条目逐个写入 zip 流，避免把多个文件同时读进内存。
+     * 已被删除或物理文件缺失的记录直接跳过，不影响其余文件。
+     */
+    public void writeZip(List<Long> ids, OutputStream out) {
+        Set<String> usedNames = new HashSet<>();
+        try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
+            for (Long id : ids.stream().filter(Objects::nonNull).distinct().toList()) {
+                SysFile file = fileMapper.selectById(id);
+                if (file == null) {
+                    continue;
+                }
+                Path path = resolveStoredPath(file.getStoredName());
+                if (!Files.exists(path)) {
+                    continue;
+                }
+                zip.putNextEntry(new ZipEntry(
+                        uniqueEntryName(sanitizeFilename(file.getOriginalName()), usedNames)));
+                Files.copy(path, zip);
+                zip.closeEntry();
+            }
+            zip.finish();
+        } catch (IOException e) {
+            throw new BizException(500, I18n.get("file.zipFailed"));
+        }
+    }
+
+    /**
+     * zip 内同名文件追加序号，避免后写入的条目覆盖先写入的。
+     */
+    private String uniqueEntryName(String name, Set<String> usedNames) {
+        if (usedNames.add(name)) {
+            return name;
+        }
+        int dot = name.lastIndexOf('.');
+        String base = dot < 0 ? name : name.substring(0, dot);
+        String extension = dot < 0 ? "" : name.substring(dot);
+        int index = 1;
+        String candidate;
+        do {
+            candidate = base + "(" + index + ")" + extension;
+            index++;
+        } while (!usedNames.add(candidate));
+        return candidate;
     }
 
     public void deleteBatch(List<Long> ids) {

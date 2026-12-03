@@ -1,5 +1,7 @@
 package com.mgmt.module.file;
 
+import com.mgmt.common.BizException;
+import com.mgmt.common.I18n;
 import com.mgmt.common.PageResult;
 import com.mgmt.common.Result;
 import com.mgmt.module.file.dto.FileStatsVO;
@@ -23,8 +25,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -92,6 +96,27 @@ public class FileController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .contentType(mediaTypeOf(download.contentType()))
                 .body(download.content());
+    }
+
+    /**
+     * 批量打包下载：流式写出 zip，避免多个大文件同时读入内存。
+     */
+    @Operation(summary = "批量打包下载文件")
+    @GetMapping("/batch-download")
+    @RequirePermission("file:view")
+    @OperationLog(module = "文件管理", action = "批量下载文件")
+    public ResponseEntity<StreamingResponseBody> downloadBatch(@RequestParam List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BizException(400, I18n.get("file.downloadRequired"));
+        }
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename("files-" + LocalDate.now() + ".zip", StandardCharsets.UTF_8)
+                .build();
+        StreamingResponseBody body = outputStream -> fileService.writeZip(ids, outputStream);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .body(body);
     }
 
     @Operation(summary = "批量删除文件")

@@ -555,6 +555,7 @@ export default {
   files: {
     title: 'File Management',
     batchDelete: 'Batch Delete',
+    batchDownload: 'Download as ZIP',
     upload: 'Upload',
     searchPlaceholder: 'Search by file name',
     allTypes: 'All types',

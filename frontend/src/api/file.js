@@ -55,3 +55,12 @@ export function downloadFileApi(id) {
     responseType: 'blob'
   })
 }
+
+export function downloadFilesApi(ids) {
+  return request({
+    url: '/files/batch-download',
+    method: 'get',
+    params: { ids: ids.join(',') },
+    responseType: 'blob'
+  })
+}

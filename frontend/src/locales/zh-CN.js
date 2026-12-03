@@ -555,6 +555,7 @@ export default {
   files: {
     title: '文件管理',
     batchDelete: '批量删除',
+    batchDownload: '打包下载',
     upload: '上传文件',
     searchPlaceholder: '按文件名搜索',
     allTypes: '全部类型',
