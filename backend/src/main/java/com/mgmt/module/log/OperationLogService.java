@@ -66,9 +66,17 @@ public class OperationLogService {
     }
 
     public PageResult<SysOperationLog> page(long page, long size, String module, String keyword,
-                                            LocalDateTime startTime, LocalDateTime endTime) {
+                                            LocalDateTime startTime, LocalDateTime endTime,
+                                            String durationOrder) {
         LambdaQueryWrapper<SysOperationLog> wrapper = searchWrapper(module, keyword, startTime, endTime);
-        wrapper.orderByDesc(SysOperationLog::getId);
+        // 默认按时间倒序；指定耗时排序时以耗时为第一排序键，时间仅作为稳定次序
+        if ("asc".equals(durationOrder)) {
+            wrapper.orderByAsc(SysOperationLog::getDurationMs).orderByDesc(SysOperationLog::getId);
+        } else if ("desc".equals(durationOrder)) {
+            wrapper.orderByDesc(SysOperationLog::getDurationMs).orderByDesc(SysOperationLog::getId);
+        } else {
+            wrapper.orderByDesc(SysOperationLog::getId);
+        }
 
         IPage<SysOperationLog> result = logMapper.selectPage(new Page<>(page, size), wrapper);
         return PageResult.of(result, result.getRecords());

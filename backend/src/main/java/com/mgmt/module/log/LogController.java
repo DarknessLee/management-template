@@ -76,8 +76,9 @@ public class LogController {
             @RequestParam(required = false) String module,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
-            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
-        return Result.ok(logService.page(page, size, module, keyword, startTime, endTime));
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
+            @RequestParam(required = false) String durationOrder) {
+        return Result.ok(logService.page(page, size, module, keyword, startTime, endTime, durationOrder));
     }
 
     @GetMapping("/stats")

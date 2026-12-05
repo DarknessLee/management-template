@@ -752,11 +752,15 @@ export default {
     cleanNoDate: 'Please select a cutoff date',
     cleanSuccess: '{count} logs cleaned',
     modulePlaceholder: 'All modules',
+    durationSortPlaceholder: 'Sort by duration',
+    durationDesc: 'Duration high to low',
+    durationAsc: 'Duration low to high',
     stats: {
       todayTotal: 'Operations Today',
       todayFailed: 'Failed Today',
       failureRate: 'Failure Rate',
       slowModules: 'Slowest Modules',
+      slowTip: 'Click to view the slowest records of this module',
       noData: 'No operations today'
     },
     moduleUsers: 'User Management',

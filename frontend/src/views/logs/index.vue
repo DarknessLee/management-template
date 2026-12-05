@@ -23,7 +23,13 @@
       <div class="stat-card">
         <p class="stat-label">{{ t('logs.stats.slowModules') }}</p>
         <ul v-if="stats.slowModules.length" class="slow-list">
-          <li v-for="(item, index) in stats.slowModules" :key="item.module">
+          <li
+            v-for="(item, index) in stats.slowModules"
+            :key="item.module"
+            class="slow-item"
+            :title="t('logs.stats.slowTip')"
+            @click="focusSlowModule(item)"
+          >
             <span class="slow-rank">{{ index + 1 }}</span>
             <span class="slow-name">{{ item.module }}</span>
             <span class="slow-value">{{ item.avgDurationMs }} ms</span>
@@ -78,6 +84,16 @@
           value-format="YYYY-MM-DD HH:mm:ss"
           class="time-range"
         />
+        <el-select
+          v-model="durationOrder"
+          :placeholder="t('logs.durationSortPlaceholder')"
+          clearable
+          class="duration-select"
+          @change="handleSearch"
+        >
+          <el-option :label="t('logs.durationDesc')" value="desc" />
+          <el-option :label="t('logs.durationAsc')" value="asc" />
+        </el-select>
         <el-button type="primary" @click="handleSearch">{{ t('common.search') }}</el-button>
         <el-button @click="resetSearch">{{ t('common.reset') }}</el-button>
       </div>
@@ -158,6 +174,7 @@ const stats = ref({
   slowModules: []
 })
 const timeRange = ref([])
+const durationOrder = ref('')
 const pagination = reactive({
   page: 1,
   size: 10,
@@ -203,7 +220,8 @@ async function loadLogs() {
       module: searchForm.module || undefined,
       keyword: searchForm.keyword || undefined,
       startTime: timeRange.value?.[0],
-      endTime: timeRange.value?.[1]
+      endTime: timeRange.value?.[1],
+      durationOrder: durationOrder.value || undefined
     })
     logList.value = res.data.list
     pagination.total = res.data.total
@@ -217,10 +235,19 @@ function handleSearch() {
   loadLogs()
 }
 
+// 点击「最慢模块 Top3」：筛选该模块并按耗时倒序，直接定位最慢记录
+function focusSlowModule(item) {
+  searchForm.module = item.module
+  durationOrder.value = 'desc'
+  pagination.page = 1
+  loadLogs()
+}
+
 function resetSearch() {
   searchForm.module = ''
   searchForm.keyword = ''
   timeRange.value = []
+  durationOrder.value = ''
   pagination.page = 1
   loadLogs()
 }
@@ -322,6 +349,10 @@ function saveBlob(response, fallbackName) {
   width: 220px;
 }
 
+.duration-select {
+  width: 150px;
+}
+
 .time-range {
   width: 360px;
 }
@@ -405,6 +436,16 @@ function saveBlob(response, fallbackName) {
   padding: 3px 0;
   font-size: 13px;
   color: var(--app-text-primary);
+}
+
+.slow-item {
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.slow-item:hover {
+  background: var(--app-hover-bg);
 }
 
 .slow-rank {
